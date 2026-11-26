@@ -176,14 +176,14 @@ impl Solution {
 impl Display for Solution {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         writeln!(f,
-            // Решение: \n{}
             // Невязка: \n{}
             "
             {}:
+            Решение: \n{}
             Относительная невязка: {}
             Количество итераций: {}",
             self.method_name, 
-            // self.x, 
+            if self.x.n <= 10 { self.x.to_string() } else { String::from("...") }, 
             // self.residual, 
             self.relative_residual, 
             self.iterations_count
