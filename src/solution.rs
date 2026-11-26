@@ -2,6 +2,43 @@ use std::fmt::{Display, Formatter};
 
 use crate::{apply_b, src::{sparse_matrix::{EPS, MAX_ITER, SparseMatrix}, vector::Vector}, transform_rhs};
 
+#[derive(Clone, Copy)]
+pub enum Preconditioner {
+    None,
+    Diagonal,
+    ILU,
+}
+
+fn make_preconditioner(
+    a: &SparseMatrix,
+    kind: Preconditioner,
+) -> Result<SparseMatrix, String> {
+    let mut lu = a.clone();
+
+    match kind {
+        Preconditioner::None => {
+            lu.di.fill(1.0);
+            lu.ggl.fill(0.0);
+            lu.ggu.fill(0.0);
+        }
+
+        Preconditioner::Diagonal => {
+            if lu.di.iter().any(|&d| d == 0.0 || !d.is_finite()) {
+                return Err("Invalid diagonal".into());
+            }
+
+            lu.ggl.fill(0.0);
+            lu.ggu.fill(0.0);
+        }
+
+        Preconditioner::ILU => {
+            lu.ilu0_in_place()?;
+        }
+    }
+
+    Ok(lu)
+}
+
 pub(crate) struct Solution {
     method_name: String,
     x: Vector,
@@ -11,10 +48,9 @@ pub(crate) struct Solution {
 }
 
 impl Solution {
-    pub fn msg(a: &SparseMatrix, y: &Vector) -> Result<Solution, Box<dyn std::error::Error>> {
+    pub fn msg(a: &SparseMatrix, y: &Vector, kind: Preconditioner) -> Result<Solution, Box<dyn std::error::Error>> {
         let method_name = String::from("Метод сопряженный градиентов");
-        let mut lu = a.clone();
-        lu.ilu0_in_place()?;
+        let lu = make_preconditioner(a, kind)?;
     
         // g = U^(-T)* A^T * L^(-T) * L^(-1) * y
         let g = transform_rhs(&a, &lu, &y);
@@ -23,8 +59,6 @@ impl Solution {
             v: vec![0.0; a.n],
             n: a.n
         };
-        // println!("Начальная матрица: \n{A}");
-        // println!("Вектор правой части: \n{y}");
         
         let bx0 = apply_b(&a, &lu, &x_tilde);
         let mut r0: Vector = &g - &bx0;
@@ -32,13 +66,10 @@ impl Solution {
         
         let max_iter = unsafe { MAX_ITER };
         let eps = unsafe { EPS };
-        let y_norm = y.l2();
         let mut iteration_count: usize = 0;
         for _ in 0..max_iter {
-            let x_current = lu.solve_u(&x_tilde);
-            let residual = y - &(a * &x_current);
 
-            if residual.l2() / if y_norm > 0.0 { y_norm } else { 1.0 } < eps {
+            if &r0 * &r0 < eps * eps {
                 break;
             }
             
@@ -80,16 +111,14 @@ impl Solution {
         })
     }
 
-    pub fn los(a: &SparseMatrix, y: &Vector) -> Result<Solution, Box<dyn std::error::Error>> {
+    pub fn los(a: &SparseMatrix, y: &Vector, kind: Preconditioner) -> Result<Solution, Box<dyn std::error::Error>> {
         let method_name = String::from("Локально оптимальная схема");
-        let mut lu = a.clone();
+        let lu = make_preconditioner(a, kind)?;
 
         let mut x = Vector {
             v: vec![0.0; a.n],
             n: a.n
         };
-
-        lu.ilu0_in_place()?;
 
         // r0 = L^(-1) * (y - A*x0)
         let ax0 = a * &x;
@@ -112,15 +141,17 @@ impl Solution {
             r -= &(alpha * &p);
             iteration_count += 1;
             
-            if (y - &(a * &x)).l2() / if y_norm > 0.0 { y_norm } else { 1.0 } < eps {
+            if (&r * &r) < eps * eps {
                 break;
             }
-            if iteration_count % 250 == 0 {
-                r = lu.solve_l(&(y - &(a * &x)));
-                z = lu.solve_u(&r);
-                p = lu.solve_l(&(a * &z));
-                continue;
-            }
+
+            // if iteration_count % 250 == 0 {
+            //     r = lu.solve_l(&(y - &(a * &x)));
+            //     z = lu.solve_u(&r);
+            //     p = lu.solve_l(&(a * &z));
+            //     continue;
+            // }
+
             let t = lu.solve_u(&r);
             let au = a * &t;
             let q = lu.solve_l(&au);
