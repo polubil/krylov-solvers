@@ -1,6 +1,6 @@
 use std::fmt::{Display, Formatter};
 
-use crate::{apply_b, src::{sparse_matrix::{EPS, MAX_ITER, SparseMatrix}, vector::Vector}, transform_rhs};
+use crate::{src::{sparse_matrix::{EPS, MAX_ITER, SparseMatrix}, vector::Vector}};
 
 #[derive(Clone, Copy)]
 pub enum Preconditioner {
@@ -48,19 +48,20 @@ pub(crate) struct Solution {
 }
 
 impl Solution {
+    
     pub fn msg(a: &SparseMatrix, y: &Vector, kind: Preconditioner) -> Result<Solution, Box<dyn std::error::Error>> {
         let method_name = String::from("Метод сопряженный градиентов");
         let lu = make_preconditioner(a, kind)?;
     
         // g = U^(-T)* A^T * L^(-T) * L^(-1) * y
-        let g = transform_rhs(&a, &lu, &y);
+        let g = SparseMatrix::transform_rhs(&a, &lu, &y);
     
         let mut x_tilde = Vector {
             v: vec![0.0; a.n],
             n: a.n
         };
         
-        let bx0 = apply_b(&a, &lu, &x_tilde);
+        let bx0 = SparseMatrix::apply_b(&a, &lu, &x_tilde);
         let mut r0: Vector = &g - &bx0;
         let mut p0: Vector = r0.clone();
         
@@ -74,7 +75,7 @@ impl Solution {
             }
             
             // B * p_0 = U^(-T) * A^T & L*(-T) * l^(-1) * A * U^(-1) * p_0
-            let bp = apply_b(&a, &lu, &p0);
+            let bp = SparseMatrix::apply_b(&a, &lu, &p0);
             
             let denom = &bp * &p0;
             if !denom.is_finite() || denom <= 0.0 {
@@ -84,7 +85,7 @@ impl Solution {
             let a_k = (&r0 * &r0) / denom;
             x_tilde += a_k * &p0;
             iteration_count += 1;
-            let r_next = &r0 - &(a_k * bp);
+            let r_next = &r0 - &(a_k * &bp);
             let b_k = (&r_next * &r_next) / (&r0 * &r0);
             p0 = &r_next + &(b_k * p0);
             r0 = r_next;

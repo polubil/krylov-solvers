@@ -160,6 +160,23 @@ impl Clone for SparseMatrix {
 }
 
 impl SparseMatrix {
+
+    pub fn apply_b(a: &SparseMatrix, lu: &SparseMatrix, v: &Vector) -> Vector {
+        let t = lu.solve_u(v);
+        let t = a * &t;
+        let t = lu.solve_l(&t);
+        let t = lu.solve_lt(&t);
+        let t = a.mul_transpose(&t);
+        lu.solve_ut(&t)
+    }
+
+    pub fn transform_rhs(a: &SparseMatrix, lu: &SparseMatrix, f: &Vector) -> Vector {
+        let t = lu.solve_l(f);
+        let t = lu.solve_lt(&t);
+        let t = a.mul_transpose(&t);
+        lu.solve_ut(&t)
+    }
+
     pub fn ilu0_in_place(&mut self) -> Result<(), String> {
         let n = self.n;
         let nnz = self.jg.len();

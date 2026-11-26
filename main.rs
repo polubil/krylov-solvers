@@ -4,6 +4,7 @@
 mod src;
 
 use std::time::Instant;
+use std::env;
 
 use src::sparse_matrix::{SparseMatrix};
 use src::vector::{Vector};
@@ -11,41 +12,12 @@ use src::solution::Solution;
 
 use crate::src::FromFile;
 
-fn apply_b(
-    a: &SparseMatrix,
-    lu: &SparseMatrix,
-    v: &Vector,
-) -> Vector {
-    let t = lu.solve_u(v);
-    let t = a * &t;
-    let t = lu.solve_l(&t);
-    let t = lu.solve_lt(&t);
-    let t = a.mul_transpose(&t);
-
-    lu.solve_ut(&t)
-}
-
-fn transform_rhs(
-    a: &SparseMatrix,
-    lu: &SparseMatrix,
-    f: &Vector,
-) -> Vector {
-    let t = lu.solve_l(f);
-    let t = lu.solve_lt(&t);
-    let t = a.mul_transpose(&t);
-
-    lu.solve_ut(&t)
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let dir = String::from("data/H20");
-    let mat = SparseMatrix::from_files(
-        dir.clone()
-    )?;
-
-    let y: Vector = Vector::from_files(
-        dir.clone()
-    )?;
+    let args: Vec<String> = env::args().collect();
+    let base_path = String::from("data/");
+    let dir = base_path + &args[1];
+    let mat = SparseMatrix::from_files(dir.clone())?;
+    let y: Vector = Vector::from_files(dir.clone())?;
 
     if mat.n <= 10 {
         print!("Матрица: \n");
