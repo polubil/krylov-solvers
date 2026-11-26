@@ -38,7 +38,7 @@ fn transform_rhs(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let dir = String::from("data/k1");
+    let dir = String::from("data/B");
     let mat = SparseMatrix::from_files(
         dir.clone()
     )?;
@@ -47,11 +47,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         dir.clone()
     )?;
 
-    // let msg_start = Instant::now();
-    // let msg_sol = Solution::msg(&mat, &y)?;
-    // let msg_elapsed = msg_start.elapsed();
-    // println!("{msg_sol}");
-    // println!("MSG elapsed: {:?}", msg_elapsed);
+    if mat.n <= 10 {
+        print!("Матрица: \n");
+        println!("{}", mat);
+        print!("Вектор правой части: \n");
+        println!("{}", y);
+    }
+
+    let msg_start = Instant::now();
+    let msg_sol = Solution::msg(&mat, &y)?;
+    let msg_elapsed = msg_start.elapsed();
+    println!("{msg_sol}");
+    println!("MSG elapsed: {:?}", msg_elapsed);
 
     let los_start = Instant::now();
     let los_sol = Solution::los(&mat, &y)?;

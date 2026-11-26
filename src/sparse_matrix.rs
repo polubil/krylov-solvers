@@ -77,13 +77,13 @@ impl Display for SparseMatrix {
                 let e = if i == j {
                     self.di[i]
                 } else if i < j {
-                    (self.ig[i]..self.ig[i + 1])
-                        .find(|&k| self.jg[k] == j)
+                    (self.ig[j]..self.ig[j + 1])
+                        .find(|&k| self.jg[k] == i)
                         .map(|k| self.ggu[k])
                         .unwrap_or(0.0)
                 } else {
-                    (self.ig[j]..self.ig[j + 1])
-                        .find(|&k| self.jg[k] == i)
+                    (self.ig[i]..self.ig[i + 1])
+                        .find(|&k| self.jg[k] == j)
                         .map(|k| self.ggl[k])
                         .unwrap_or(0.0)
                 };

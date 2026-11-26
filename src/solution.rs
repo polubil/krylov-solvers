@@ -11,22 +11,22 @@ pub(crate) struct Solution {
 }
 
 impl Solution {
-    pub fn msg(A: &SparseMatrix, y: &Vector) -> Result<Solution, Box<dyn std::error::Error>> {
+    pub fn msg(a: &SparseMatrix, y: &Vector) -> Result<Solution, Box<dyn std::error::Error>> {
         let method_name = String::from("Метод сопряженный градиентов");
-        let mut lu = A.clone();
+        let mut lu = a.clone();
         lu.ilu0_in_place()?;
     
         // g = U^(-T)* A^T * L^(-T) * L^(-1) * y
-        let g = transform_rhs(&A, &lu, &y);
+        let g = transform_rhs(&a, &lu, &y);
     
         let mut x_tilde = Vector {
-            v: vec![0.0; A.n],
-            n: A.n
+            v: vec![0.0; a.n],
+            n: a.n
         };
         // println!("Начальная матрица: \n{A}");
         // println!("Вектор правой части: \n{y}");
         
-        let bx0 = apply_b(&A, &lu, &x_tilde);
+        let bx0 = apply_b(&a, &lu, &x_tilde);
         let mut r0: Vector = &g - &bx0;
         let mut p0: Vector = r0.clone();
         
@@ -36,14 +36,14 @@ impl Solution {
         let mut iteration_count: usize = 0;
         for _ in 0..max_iter {
             let x_current = lu.solve_u(&x_tilde);
-            let residual = y - &(A * &x_current);
+            let residual = y - &(a * &x_current);
 
             if residual.l2() / if y_norm > 0.0 { y_norm } else { 1.0 } < eps {
                 break;
             }
             
             // B * p_0 = U^(-T) * A^T & L*(-T) * l^(-1) * A * U^(-1) * p_0
-            let bp = apply_b(&A, &lu, &p0);
+            let bp = apply_b(&a, &lu, &p0);
             
             let denom = &bp * &p0;
             if !denom.is_finite() || denom <= 0.0 {
@@ -66,7 +66,7 @@ impl Solution {
         // x = U^(-1) * x_tilde
         let x = lu.solve_u(&x_tilde);
     
-        let residual = y - &(A * &x);
+        let residual = y - &(a * &x);
     
         let y_norm = y.l2();
         let relative_residual = residual.l2() / y_norm;
